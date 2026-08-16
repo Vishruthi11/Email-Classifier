@@ -1,0 +1,42 @@
+# --- Secrets / credentials ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+credentials.json
+config.local.py
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Trained model artifacts (regenerate with train_model.py) ---
+backend/model.joblib
+*.joblib
+*.pkl
+
+# --- Logs ---
+*.log
+server.log
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- Node (in case a JS toolchain gets added later) ---
+node_modules/
+npm-debug.log*

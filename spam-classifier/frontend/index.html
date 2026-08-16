@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal — Email Spam Analyzer</title>
+<style>
+  :root{
+    --ink:#0E1420;
+    --panel:#141B2C;
+    --panel-2:#182036;
+    --border:#28324A;
+    --border-soft:#1E2740;
+    --text:#E9ECF3;
+    --text-dim:#8A93AC;
+    --text-faint:#5B6480;
+    --amber:#F2A93B;
+    --amber-dim:#8A6224;
+    --coral:#E2574C;
+    --coral-dim:#7C2F29;
+    --violet:#8B7FE8;
+    --violet-dim:#4A4480;
+    --teal:#5FD3C4;
+    --teal-dim:#2E6E65;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, #16203a 0%, transparent 45%),
+      var(--ink);
+    color:var(--text);
+    font-family:var(--sans);
+    padding:48px 24px 80px;
+  }
+  .wrap{max-width:1040px;margin:0 auto;}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:40px;border-bottom:1px solid var(--border-soft);padding-bottom:24px;gap:24px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-mark{width:34px;height:34px;border:1px solid var(--amber);border-radius:50%;position:relative;flex:none;}
+  .brand-mark::before{content:"";position:absolute;inset:9px;border:1px solid var(--amber);border-radius:50%;opacity:.55;}
+  .brand-mark::after{content:"";position:absolute;top:50%;left:50%;width:4px;height:4px;background:var(--amber);border-radius:50%;transform:translate(-50%,-50%);}
+  h1{font-family:var(--serif);font-weight:400;font-size:26px;margin:0;letter-spacing:.2px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint);margin:0 0 4px;}
+  .status{font-family:var(--mono);font-size:12px;color:var(--text-dim);text-align:right;}
+  .status .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text-faint);margin-right:6px;}
+  .status.online .dot{background:var(--teal);}
+  .status.offline .dot{background:var(--coral);}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;}
+  @media (max-width:820px){.grid{grid-template-columns:1fr;}}
+
+  .panel{background:var(--panel);border:1px solid var(--border-soft);border-radius:6px;padding:24px;}
+  .panel-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint);margin:0 0 14px;display:flex;justify-content:space-between;}
+
+  textarea{
+    width:100%;min-height:220px;resize:vertical;background:var(--panel-2);
+    border:1px solid var(--border);border-radius:4px;color:var(--text);
+    font-family:var(--mono);font-size:13px;line-height:1.7;padding:14px;
+  }
+  textarea:focus{outline:none;border-color:var(--amber-dim);}
+  textarea::placeholder{color:var(--text-faint);}
+
+  .sample-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .chip-btn{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:transparent;border:1px solid var(--border);border-radius:20px;padding:6px 12px;cursor:pointer;}
+  .chip-btn:hover{border-color:var(--amber-dim);color:var(--text);}
+
+  .scan-btn{
+    margin-top:16px;width:100%;font-family:var(--mono);font-size:13px;letter-spacing:.06em;
+    background:var(--amber);color:#231705;border:none;border-radius:4px;padding:13px;cursor:pointer;
+    text-transform:uppercase;font-weight:600;
+  }
+  .scan-btn:disabled{opacity:.5;cursor:default;}
+  .scan-btn:hover:not(:disabled){background:#f7ba57;}
+
+  .empty{color:var(--text-faint);font-family:var(--mono);font-size:13px;line-height:1.8;}
+  .empty .k{color:var(--text-dim);}
+
+  .pulse-wrap{margin-bottom:20px;}
+  svg#pulse{width:100%;height:56px;display:block;}
+  #pulseLine{fill:none;stroke:var(--teal);stroke-width:1.6;}
+  #pulseLine.spam{stroke:var(--coral);}
+
+  .verdict-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;}
+  .verdict{font-family:var(--serif);font-size:30px;}
+  .verdict.spam{color:var(--coral);}
+  .verdict.ham{color:var(--teal);}
+  .risk-num{font-family:var(--mono);font-size:14px;color:var(--text-dim);}
+
+  .subline{font-family:var(--mono);font-size:11px;color:var(--text-faint);margin-bottom:22px;}
+
+  .bars{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;}
+  .bar-row{display:grid;grid-template-columns:150px 1fr 40px;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
+  .bar-track{height:5px;background:var(--panel-2);border-radius:3px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:3px;}
+
+  .keywords{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px;}
+  .kw{font-family:var(--mono);font-size:11px;color:var(--amber);border:1px solid var(--amber-dim);border-radius:20px;padding:4px 10px;}
+
+  .analyzed{font-family:var(--mono);font-size:12.5px;line-height:2;color:var(--text-dim);border-top:1px solid var(--border-soft);padding-top:18px;white-space:pre-wrap;word-break:break-word;}
+  .analyzed mark{background:transparent;color:var(--text);border-bottom:2px solid;padding-bottom:1px;}
+  .mk-urgency{border-color:var(--amber);}
+  .mk-money{border-color:var(--coral);}
+  .mk-credential{border-color:var(--violet);}
+  .mk-formatting{border-color:var(--teal);}
+
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--text-faint);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .legend i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+
+  footer{margin-top:40px;font-family:var(--mono);font-size:11px;color:var(--text-faint);text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <p class="eyebrow">Inbox intelligence</p>
+        <h1>Signal</h1>
+      </div>
+    </div>
+    <div class="status" id="apiStatus"><span class="dot"></span>checking backend&hellip;</div>
+  </header>
+
+  <div class="grid">
+
+    <div class="panel">
+      <p class="panel-label">Message under review</p>
+      <textarea id="emailInput" placeholder="Paste the email or message text here&hellip;"></textarea>
+      <div class="sample-row">
+        <button class="chip-btn" data-sample="spam">Load spam sample</button>
+        <button class="chip-btn" data-sample="ham">Load ham sample</button>
+        <button class="chip-btn" id="clearBtn">Clear</button>
+      </div>
+      <button class="scan-btn" id="scanBtn">Run scan</button>
+    </div>
+
+    <div class="panel" id="resultsPanel">
+      <p class="panel-label">Risk breakdown <span id="apiBase" style="color:var(--text-faint);text-transform:none;letter-spacing:0;"></span></p>
+      <div class="empty">
+        Paste a message and run a scan.<br><br>
+        <span class="k">Signal</span> blends a Naive&nbsp;Bayes model with rule-based
+        detectors for urgency language, prize/money bait, credential requests, and
+        shouty formatting &mdash; then shows exactly which phrases tripped each one,
+        underlined directly in the text.
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Local demo &middot; FastAPI backend + TF&#8209;IDF / Naive&nbsp;Bayes model &middot; not a substitute for enterprise mail security</footer>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8000";
+
+const SAMPLES = {
+  spam: "URGENT!!! You have been selected to WIN a $1000 gift card. Click here NOW to verify your account before it expires — this offer won't last long.",
+  ham: "Hey, are we still on for lunch tomorrow at 12? Let me know if the usual place works, and bring the notes from Tuesday's meeting if you can."
+};
+
+const COLOR_MAP = { urgency:"var(--amber)", money:"var(--coral)", credential:"var(--violet)", formatting:"var(--teal)" };
+
+const els = {
+  input: document.getElementById("emailInput"),
+  scanBtn: document.getElementById("scanBtn"),
+  results: document.getElementById("resultsPanel"),
+  status: document.getElementById("apiStatus"),
+  apiBase: document.getElementById("apiBase"),
+};
+
+els.apiBase.textContent = API_BASE.replace("http://","");
+
+document.querySelectorAll("[data-sample]").forEach(btn=>{
+  btn.addEventListener("click",()=>{ els.input.value = SAMPLES[btn.dataset.sample]; });
+});
+document.getElementById("clearBtn").addEventListener("click",()=>{ els.input.value=""; });
+
+async function checkHealth(){
+  try{
+    const r = await fetch(API_BASE + "/health");
+    if(!r.ok) throw new Error();
+    els.status.classList.add("online");
+    els.status.innerHTML = '<span class="dot"></span>backend online';
+  }catch(e){
+    els.status.classList.add("offline");
+    els.status.innerHTML = '<span class="dot"></span>backend unreachable — start it with uvicorn main:app';
+  }
+}
+checkHealth();
+
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function buildHighlightedHtml(text, spans){
+  if(!spans.length) return escapeHtml(text);
+  const sorted = [...spans].sort((a,b)=>a.start-b.start);
+  let out = "", cursor = 0;
+  for(const s of sorted){
+    out += escapeHtml(text.slice(cursor, s.start));
+    out += `<mark class="mk-${s.type}">${escapeHtml(text.slice(s.start, s.end))}</mark>`;
+    cursor = s.end;
+  }
+  out += escapeHtml(text.slice(cursor));
+  return out;
+}
+
+function pulsePath(score, spam){
+  const w = 600, h = 56, mid = h/2;
+  const amp = 4 + score * 26;
+  const pts = [[0,mid]];
+  const segments = 5;
+  for(let i=1;i<segments;i++){
+    const x = (w/segments)*i;
+    const y = i % 2 === 0 ? mid - amp : mid + amp;
+    pts.push([x,y]);
+  }
+  pts.push([w,mid]);
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for(let i=1;i<pts.length;i++){ d += ` L ${pts[i][0]} ${pts[i][1]}`; }
+  return d;
+}
+
+function render(data, rawText){
+  const spam = data.label === "spam";
+  const pct = Math.round(data.risk_score*100);
+
+  const barsHtml = data.signals.length ? data.signals.map(s=>{
+    const pct2 = Math.min(100, Math.round((s.weight/0.6)*100));
+    return `<div class="bar-row">
+      <span>${s.label}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct2}%;background:${COLOR_MAP[s.type]||'var(--text-dim)'}"></div></div>
+      <span style="text-align:right;color:${COLOR_MAP[s.type]||'var(--text-dim)'}">${s.weight.toFixed(2)}</span>
+    </div>`;
+  }).join("") : `<div style="font-family:var(--mono);font-size:11px;color:var(--text-faint);">No rule-based signals triggered.</div>`;
+
+  const kwHtml = data.top_keywords.length
+    ? data.top_keywords.map(k=>`<span class="kw">${escapeHtml(k.word)}</span>`).join("")
+    : "";
+
+  els.results.innerHTML = `
+    <p class="panel-label">Risk breakdown <span style="color:var(--text-faint);text-transform:none;letter-spacing:0;">${API_BASE.replace("http://","")}</span></p>
+    <div class="pulse-wrap">
+      <svg id="pulse" viewBox="0 0 600 56" preserveAspectRatio="none">
+        <path id="pulseLine" class="${spam ? 'spam' : ''}" d="${pulsePath(data.risk_score, spam)}"></path>
+      </svg>
+    </div>
+    <div class="verdict-row">
+      <span class="verdict ${spam ? 'spam' : 'ham'}">${spam ? 'Spam' : 'Ham'}</span>
+      <span class="risk-num">risk ${pct}%</span>
+    </div>
+    <div class="subline">model ${Math.round(data.ml_probability*100)}% &middot; heuristics ${Math.round(data.heuristic_score*100)}%</div>
+
+    <div class="bars">${barsHtml}</div>
+
+    ${kwHtml ? `<div class="keywords">${kwHtml}</div>` : ""}
+
+    <div class="analyzed">${buildHighlightedHtml(rawText, data.highlighted_spans)}</div>
+    <div class="legend">
+      <span><i style="background:var(--amber)"></i>urgency</span>
+      <span><i style="background:var(--coral)"></i>money / prize</span>
+      <span><i style="background:var(--violet)"></i>credential request</span>
+      <span><i style="background:var(--teal)"></i>formatting</span>
+    </div>
+  `;
+}
+
+async function runScan(){
+  const text = els.input.value.trim();
+  if(!text){ els.input.focus(); return; }
+
+  els.scanBtn.disabled = true;
+  els.scanBtn.textContent = "Scanning…";
+
+  try{
+    const r = await fetch(API_BASE + "/analyze", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({text})
+    });
+    if(!r.ok) throw new Error("Request failed: " + r.status);
+    const data = await r.json();
+    render(data, text);
+  }catch(err){
+    els.results.innerHTML = `<p class="panel-label">Risk breakdown</p>
+      <div class="empty" style="color:var(--coral)">
+        Could not reach the backend at <span class="k">${API_BASE}</span>.<br><br>
+        Start it with:<br><span class="k">cd backend && uvicorn main:app --reload</span>
+      </div>`;
+  }finally{
+    els.scanBtn.disabled = false;
+    els.scanBtn.textContent = "Run scan";
+  }
+}
+
+els.scanBtn.addEventListener("click", runScan);
+els.input.addEventListener("keydown",(e)=>{
+  if(e.key === "Enter" && (e.metaKey || e.ctrlKey)) runScan();
+});
+</script>
+</body>
+</html>
